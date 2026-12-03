@@ -132,7 +132,7 @@ func TestSubnetEVMGetBlock_BlockFetchError(t *testing.T) {
 
 	log := zap.NewNop().Sugar()
 	ctx := t.Context()
-	w, err := NewSubnetEVMWorker(subnetClient.NewClient(c), nil, "", 43114, "C", log, nil, 10*time.Second)
+	w, err := NewSubnetEVMWorker(c, nil, "", 43114, "C", log, nil, 10*time.Second)
 	if err != nil {
 		require.Fail(t, "failed to create worker", err)
 	}

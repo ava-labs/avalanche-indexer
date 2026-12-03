@@ -8,8 +8,11 @@ import (
 	"math/big"
 	"time"
 
+	"github.com/ava-labs/coreth/ethclient"
 	"github.com/ava-labs/coreth/plugin/evm/customtypes"
 	"github.com/ava-labs/coreth/rpc"
+	"github.com/ava-labs/libevm/common"
+	"github.com/ava-labs/libevm/core/types"
 	"go.uber.org/zap"
 
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka"
@@ -20,6 +23,7 @@ import (
 )
 
 type CorethWorker struct {
+	rpc            *rpc.Client
 	client         *evmclient.Client
 	producer       *kafka.Producer
 	topic          string
@@ -31,7 +35,7 @@ type CorethWorker struct {
 }
 
 func NewCorethWorker(
-	client *evmclient.Client,
+	rpcClient *rpc.Client,
 	producer *kafka.Producer,
 	topic string,
 	evmChainID uint64,
@@ -48,7 +52,8 @@ func NewCorethWorker(
 	})
 
 	return &CorethWorker{
-		client:         client,
+		rpc:            rpcClient,
+		client:         evmclient.New(rpcClient),
 		producer:       producer,
 		topic:          topic,
 		evmChainID:     new(big.Int).SetUint64(evmChainID),
@@ -110,7 +115,7 @@ func (cw *CorethWorker) GetBlock(ctx context.Context, height uint64) (*messages.
 
 	h := new(big.Int).SetUint64(height)
 	cw.log.Debugw("calling eth_getBlockByNumber", "height", height)
-	block, err := cw.client.BlockByNumber(ctx, h)
+	block, hash, err := cw.blockByNumber(ctx, h)
 	rpcDuration := time.Since(start)
 
 	cw.metrics.RecordRPCCall(method, err, rpcDuration.Seconds())
@@ -126,7 +131,7 @@ func (cw *CorethWorker) GetBlock(ctx context.Context, height uint64) (*messages.
 
 	cw.log.Debugw("eth_getBlockByNumber succeeded", "height", height, "duration_ms", rpcDuration.Milliseconds(), "txs", len(block.Transactions()))
 
-	corethBlock, err := messages.EVMBlockFromLibevmCoreth(block, cw.evmChainID, cw.blockchainID)
+	corethBlock, err := messages.EVMBlockFromLibevmCoreth(block, hash, cw.evmChainID, cw.blockchainID)
 	if err != nil {
 		return nil, fmt.Errorf("convert block failed %d: %w", height, err)
 	}
@@ -141,6 +146,13 @@ func (cw *CorethWorker) GetBlock(ctx context.Context, height uint64) (*messages.
 		cw.log.Debugw("no transactions, skipping receipt fetch", "height", height)
 	}
 	return corethBlock, nil
+}
+
+// blockByNumber fetches a block together with its hash.
+func (cw *CorethWorker) blockByNumber(ctx context.Context, number *big.Int) (*types.Block, common.Hash, error) {
+	hook := &blockHashHook{setCorethExtras: true}
+	block, err := ethclient.NewClientWithHook(cw.rpc, hook).BlockByNumber(ctx, number)
+	return block, hook.hash, err
 }
 
 // FetchBlockReceipts fetches the receipts for the given transactions and block number.

@@ -254,44 +254,46 @@ func run(c *cli.Context) error {
 		// blocks mode
 		switch cfg.ClientType {
 		case "coreth":
-			client, err := dialWithRetry(ctx, sugar, func(ctx context.Context) (*corethClient.Client, error) {
-				return corethClient.DialContext(ctx, cfg.RPCURL)
+			rpc, err := dialWithRetry(ctx, sugar, func(ctx context.Context) (*corethRpc.Client, error) {
+				return corethRpc.DialContext(ctx, cfg.RPCURL)
 			})
 			if err != nil {
 				return fmt.Errorf("failed to dial rpc: %w", err)
 			}
-			defer client.Close()
+			defer rpc.Close()
+			cclient := corethClient.New(rpc)
 
-			w, err = worker.NewCorethWorker(client, producer, cfg.KafkaTopic, cfg.EVMChainID, cfg.BCID, sugar, m, cfg.ReceiptTimeout)
+			w, err = worker.NewCorethWorker(rpc, producer, cfg.KafkaTopic, cfg.EVMChainID, cfg.BCID, sugar, m, cfg.ReceiptTimeout)
 			if err != nil {
 				return fmt.Errorf("failed to create worker: %w", err)
 			}
-			sub = subscriber.NewCoreth(sugar, client)
+			sub = subscriber.NewCoreth(sugar, cclient)
 
 			if fetchLatestHeight {
-				end, err = client.BlockNumber(ctx)
+				end, err = cclient.BlockNumber(ctx)
 				if err != nil {
 					return fmt.Errorf("failed to get latest block height: %w", err)
 				}
 				sugar.Infof("latest block height: %d", end)
 			}
 		case "subnet-evm":
-			client, err := dialWithRetry(ctx, sugar, func(ctx context.Context) (subnetClient.Client, error) {
-				return subnetClient.DialContext(ctx, cfg.RPCURL)
+			rpc, err := dialWithRetry(ctx, sugar, func(ctx context.Context) (*subnetRpc.Client, error) {
+				return subnetRpc.DialContext(ctx, cfg.RPCURL)
 			})
 			if err != nil {
 				return fmt.Errorf("failed to dial rpc: %w", err)
 			}
-			defer client.Close()
+			defer rpc.Close()
+			sclient := subnetClient.NewClient(rpc)
 
-			w, err = worker.NewSubnetEVMWorker(client, producer, cfg.KafkaTopic, cfg.EVMChainID, cfg.BCID, sugar, m, cfg.ReceiptTimeout)
+			w, err = worker.NewSubnetEVMWorker(rpc, producer, cfg.KafkaTopic, cfg.EVMChainID, cfg.BCID, sugar, m, cfg.ReceiptTimeout)
 			if err != nil {
 				return fmt.Errorf("failed to create worker: %w", err)
 			}
-			sub = subscriber.NewSubnetEVM(sugar, client)
+			sub = subscriber.NewSubnetEVM(sugar, sclient)
 
 			if fetchLatestHeight {
-				end, err = client.BlockNumber(ctx)
+				end, err = sclient.BlockNumber(ctx)
 				if err != nil {
 					return fmt.Errorf("failed to get latest block height: %w", err)
 				}
