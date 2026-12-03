@@ -7,6 +7,8 @@ import (
 	"math/big"
 	"time"
 
+	"github.com/ava-labs/libevm/common"
+	"github.com/ava-labs/libevm/core/types"
 	"github.com/ava-labs/subnet-evm/plugin/evm/customtypes"
 	"github.com/ava-labs/subnet-evm/rpc"
 	"go.uber.org/zap"
@@ -19,6 +21,7 @@ import (
 )
 
 type SubnetEVMWorker struct {
+	rpc            *rpc.Client
 	client         subnetClient.Client
 	producer       *kafka.Producer
 	topic          string
@@ -30,7 +33,7 @@ type SubnetEVMWorker struct {
 }
 
 func NewSubnetEVMWorker(
-	client subnetClient.Client,
+	rpcClient *rpc.Client,
 	producer *kafka.Producer,
 	topic string,
 	evmChainID uint64,
@@ -47,7 +50,8 @@ func NewSubnetEVMWorker(
 	})
 
 	return &SubnetEVMWorker{
-		client:         client,
+		rpc:            rpcClient,
+		client:         subnetClient.NewClient(rpcClient),
 		producer:       producer,
 		topic:          topic,
 		evmChainID:     new(big.Int).SetUint64(evmChainID),
@@ -109,7 +113,7 @@ func (cw *SubnetEVMWorker) GetBlock(ctx context.Context, height uint64) (*messag
 
 	h := new(big.Int).SetUint64(height)
 	cw.log.Debugw("calling eth_getBlockByNumber", "height", height)
-	block, err := cw.client.BlockByNumber(ctx, h)
+	block, hash, err := cw.blockByNumber(ctx, h)
 	rpcDuration := time.Since(start)
 
 	cw.metrics.RecordRPCCall(method, err, rpcDuration.Seconds())
@@ -121,7 +125,7 @@ func (cw *SubnetEVMWorker) GetBlock(ctx context.Context, height uint64) (*messag
 
 	cw.log.Debugw("eth_getBlockByNumber succeeded", "height", height, "duration_ms", rpcDuration.Milliseconds(), "txs", len(block.Transactions()))
 
-	evmBlock, err := messages.EVMBlockFromLibevmSubnetEVM(block, cw.evmChainID, cw.blockchainID)
+	evmBlock, err := messages.EVMBlockFromLibevmSubnetEVM(block, hash, cw.evmChainID, cw.blockchainID)
 	if err != nil {
 		return nil, fmt.Errorf("convert block failed %d: %w", height, err)
 	}
@@ -136,6 +140,13 @@ func (cw *SubnetEVMWorker) GetBlock(ctx context.Context, height uint64) (*messag
 		cw.log.Debugw("no transactions, skipping receipt fetch", "height", height)
 	}
 	return evmBlock, nil
+}
+
+// blockByNumber fetches a block together with its hash.
+func (cw *SubnetEVMWorker) blockByNumber(ctx context.Context, number *big.Int) (*types.Block, common.Hash, error) {
+	hook := &blockHashHook{}
+	block, err := subnetClient.NewClientWithHook(cw.rpc, hook).BlockByNumber(ctx, number)
+	return block, hook.hash, err
 }
 
 // FetchBlockReceipts fetches the receipts for the given transactions and block number.

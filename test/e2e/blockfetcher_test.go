@@ -23,6 +23,8 @@ import (
 
 	"github.com/ava-labs/coreth/plugin/evm/customethclient"
 	"github.com/ava-labs/coreth/rpc"
+	"github.com/ava-labs/libevm/common"
+	"github.com/ava-labs/libevm/common/hexutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -104,13 +106,7 @@ func verifyBlockfetcherRealTime(t *testing.T, chkpt checkpointer.Checkpointer, l
 	require.NoError(t, err)
 	defer producer.Close(15 * time.Second)
 
-	client, err := customethclient.DialContext(ctx, rpcURL)
-	if err != nil {
-		require.Fail(t, "failed to dial rpc", err)
-	}
-	defer client.Close()
-
-	w, err := worker.NewCorethWorker(client, producer, kafkaTopic, evmChainID, bcID, log, nil, 10*time.Second)
+	w, err := worker.NewCorethWorker(rpcClient, producer, kafkaTopic, evmChainID, bcID, log, nil, 10*time.Second)
 	require.NoError(t, err)
 
 	state, err := slidingwindow.NewState(startHeight, latest)
@@ -270,13 +266,7 @@ func verifyBlockfetcherBackfill(t *testing.T, chkpt checkpointer.Checkpointer, l
 	require.NoError(t, err)
 	defer producer.Close(15 * time.Second)
 
-	client, err := customethclient.DialContext(ctx, rpcURL)
-	if err != nil {
-		require.Fail(t, "failed to dial rpc", err)
-	}
-	defer client.Close()
-
-	w, err := worker.NewCorethWorker(client, producer, kafkaTopic, evmChainID, bcID, log, nil, 10*time.Second)
+	w, err := worker.NewCorethWorker(rpcClient, producer, kafkaTopic, evmChainID, bcID, log, nil, 10*time.Second)
 	require.NoError(t, err)
 
 	state, err := slidingwindow.NewState(start, end)
@@ -384,7 +374,11 @@ func verifyBlocksFromRPC(t *testing.T, ctx context.Context, rpcURL string, kafka
 
 		evmChainID := got.EVMChainID
 		blockchainIDStr := got.BlockchainID
-		exp, err := kafkamsg.EVMBlockFromLibevmCoreth(lb, evmChainID, blockchainIDStr)
+		var head struct {
+			Hash common.Hash `json:"hash"`
+		}
+		require.NoError(t, client.CallContext(ctx, &head, "eth_getBlockByNumber", hexutil.EncodeBig(bn), false), "fetch rpc block hash %d", n)
+		exp, err := kafkamsg.EVMBlockFromLibevmCoreth(lb, head.Hash, evmChainID, blockchainIDStr)
 		require.NoError(t, err, "convert rpc block %d", n)
 
 		// Compare a set of critical fields for robustness

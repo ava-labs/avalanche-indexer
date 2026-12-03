@@ -140,13 +140,7 @@ func TestE2ECombinedBlockfetcherConsumerIndexer(t *testing.T) {
 	require.NoError(t, err)
 	defer producer.Close(15 * time.Second)
 
-	client, err := customethclient.DialContext(ctx, rpcURL)
-	if err != nil {
-		require.Fail(t, "failed to dial rpc", err)
-	}
-	defer client.Close()
-
-	w, err := worker.NewCorethWorker(client, producer, kafkaTopic, evmChainID, bcID, log, m, 10*time.Second)
+	w, err := worker.NewCorethWorker(rpcClient, producer, kafkaTopic, evmChainID, bcID, log, m, 10*time.Second)
 	require.NoError(t, err)
 	state, err := slidingwindow.NewState(startHeight, latest)
 	require.NoError(t, err)
