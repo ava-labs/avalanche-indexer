@@ -3,11 +3,12 @@ package subscriber
 import (
 	"context"
 
-	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 	"github.com/ava-labs/libevm/core/types"
 	"go.uber.org/zap"
 
 	"github.com/ava-labs/avalanche-indexer/pkg/slidingwindow"
+
+	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 )
 
 type Coreth struct {

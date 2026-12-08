@@ -16,7 +16,6 @@ import (
 	"go.uber.org/zap"
 
 	corethCustomtypes "github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/customtypes"
-	subnetevmrpc "github.com/ava-labs/avalanchego/graft/evm/rpc"
 	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 )
 
@@ -80,7 +79,7 @@ func newCorethHashTestWorker(t *testing.T, serverURL string) *CorethWorker {
 
 func newSubnetEVMHashTestWorker(t *testing.T, serverURL string) *SubnetEVMWorker {
 	t.Helper()
-	c, err := subnetevmrpc.Dial(serverURL)
+	c, err := rpc.Dial(serverURL)
 	require.NoError(t, err)
 	t.Cleanup(c.Close)
 	w, err := NewSubnetEVMWorker(c, nil, "", 43114, "C", zap.NewNop().Sugar(), nil, 0)
