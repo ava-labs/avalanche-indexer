@@ -23,7 +23,7 @@ import (
 	"github.com/ava-labs/avalanche-indexer/pkg/utils"
 
 	kafkamsg "github.com/ava-labs/avalanche-indexer/pkg/kafka/messages"
-	teleportermessenger "github.com/ava-labs/icm-contracts/abi-bindings/go/teleporter/TeleporterMessenger"
+	teleportermessenger "github.com/ava-labs/icm-services/abi-bindings/go/teleporter/TeleporterMessenger"
 	ckafka "github.com/confluentinc/confluent-kafka-go/v2/kafka"
 )
 
