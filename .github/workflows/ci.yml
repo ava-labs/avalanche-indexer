@@ -380,7 +380,9 @@ jobs:
         shell: bash
         run: |
           set -eo pipefail
-          go mod tidy
+          # -e: icm-contracts still imports subnet-evm v0.8.0, whose test-only
+          # imports reference avalanchego packages that no longer exist.
+          go mod tidy -e
           if ! git diff --exit-code go.mod go.sum; then
             echo "::error::go.mod or go.sum is not tidy. Run 'go mod tidy' and commit the changes."
             exit 1

@@ -9,20 +9,20 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/ava-labs/coreth/eth/tracers"
-	"github.com/ava-labs/coreth/rpc"
+	"github.com/ava-labs/avalanchego/graft/evm/rpc"
+	"github.com/ava-labs/avalanchego/graft/subnet-evm/eth/tracers"
 	"go.uber.org/zap"
 
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka"
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka/messages"
 	"github.com/ava-labs/avalanche-indexer/pkg/metrics"
 
-	evmclient "github.com/ava-labs/coreth/plugin/evm/customethclient"
-	corethCustomtypes "github.com/ava-labs/coreth/plugin/evm/customtypes"
+	corethCustomtypes "github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/customtypes"
+	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 )
 
 type CorethTracesWorker struct {
-	client       *evmclient.Client
+	client       subnetClient.Client
 	rpc          *rpc.Client
 	producer     *kafka.Producer
 	topic        string
@@ -34,7 +34,7 @@ type CorethTracesWorker struct {
 }
 
 func NewCorethTracesWorker(
-	client *evmclient.Client,
+	client subnetClient.Client,
 	rpc *rpc.Client,
 	producer *kafka.Producer,
 	topic string,

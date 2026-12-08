@@ -5,19 +5,15 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ava-labs/coreth/ethclient"
 	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/common/hexutil"
 	"github.com/ava-labs/libevm/core/types"
 
-	corethCustomtypes "github.com/ava-labs/coreth/plugin/evm/customtypes"
-	subnetClient "github.com/ava-labs/subnet-evm/ethclient"
+	corethCustomtypes "github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/customtypes"
+	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 )
 
-var (
-	_ ethclient.BlockHook    = (*blockHashHook)(nil)
-	_ subnetClient.BlockHook = (*blockHashHook)(nil)
-)
+var _ subnetClient.BlockHook = (*blockHashHook)(nil)
 
 var ErrBlockHashMissing = errors.New("block response has no hash")
 

@@ -8,9 +8,8 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/ava-labs/coreth/ethclient"
-	"github.com/ava-labs/coreth/plugin/evm/customtypes"
-	"github.com/ava-labs/coreth/rpc"
+	"github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/customtypes"
+	"github.com/ava-labs/avalanchego/graft/evm/rpc"
 	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/core/types"
 	"go.uber.org/zap"
@@ -19,12 +18,12 @@ import (
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka/messages"
 	"github.com/ava-labs/avalanche-indexer/pkg/metrics"
 
-	evmclient "github.com/ava-labs/coreth/plugin/evm/customethclient"
+	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 )
 
 type CorethWorker struct {
 	rpc            *rpc.Client
-	client         *evmclient.Client
+	client         subnetClient.Client
 	producer       *kafka.Producer
 	topic          string
 	evmChainID     *big.Int
@@ -53,7 +52,7 @@ func NewCorethWorker(
 
 	return &CorethWorker{
 		rpc:            rpcClient,
-		client:         evmclient.New(rpcClient),
+		client:         subnetClient.NewClient(rpcClient),
 		producer:       producer,
 		topic:          topic,
 		evmChainID:     new(big.Int).SetUint64(evmChainID),
@@ -151,7 +150,7 @@ func (cw *CorethWorker) GetBlock(ctx context.Context, height uint64) (*messages.
 // blockByNumber fetches a block together with its hash.
 func (cw *CorethWorker) blockByNumber(ctx context.Context, number *big.Int) (*types.Block, common.Hash, error) {
 	hook := &blockHashHook{setCorethExtras: true}
-	block, err := ethclient.NewClientWithHook(cw.rpc, hook).BlockByNumber(ctx, number)
+	block, err := subnetClient.NewClientWithHook(cw.rpc, hook).BlockByNumber(ctx, number)
 	return block, hook.hash, err
 }
 

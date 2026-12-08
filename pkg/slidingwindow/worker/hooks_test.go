@@ -1,11 +1,13 @@
 package worker
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/big"
+	"os"
 	"testing"
 
-	"github.com/ava-labs/coreth/rpc"
+	"github.com/ava-labs/avalanchego/graft/evm/rpc"
 	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/common/hexutil"
 	"github.com/ava-labs/libevm/core/types"
@@ -13,9 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	evmclient "github.com/ava-labs/coreth/plugin/evm/customethclient"
-	corethCustomtypes "github.com/ava-labs/coreth/plugin/evm/customtypes"
-	subnetevmrpc "github.com/ava-labs/subnet-evm/rpc"
+	corethCustomtypes "github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/customtypes"
+	subnetevmrpc "github.com/ava-labs/avalanchego/graft/evm/rpc"
+	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 )
 
 const heliconNodeHash = "0xc9dd64ed82edbf1b041024a75bf1f3dc0c563917192b8857e71ccfb5af82fd24"
@@ -95,7 +97,7 @@ func TestCorethGetBlock_PublishesNodeHash(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, heliconNodeHash, got.Hash)
 
-	computed, err := evmclientBlock(t, server.URL)
+	computed, err := plainClientBlock(t, server.URL)
 	require.NoError(t, err)
 	assert.NotEqual(t, heliconNodeHash, computed.Hash().Hex())
 }
@@ -128,30 +130,44 @@ func TestSubnetEVMGetBlock_MissingHashFails(t *testing.T) {
 	require.ErrorIs(t, err, ErrBlockHashMissing)
 }
 
-func TestCorethBlockHook_MatchesCustomethclientExtras(t *testing.T) {
+func TestCorethBlockHook_SetsBlockExtras(t *testing.T) {
 	block := heliconBlock()
 	block["version"] = 1
 	block["blockExtraData"] = "0xdeadbeef"
 	server := testRPCServerWithBlock(t, block, nil)
 	defer server.Close()
-
-	want, err := evmclientBlock(t, server.URL)
-	require.NoError(t, err)
-
 	w := newCorethHashTestWorker(t, server.URL)
+
 	got, _, err := w.blockByNumber(t.Context(), big.NewInt(101_335_009))
 	require.NoError(t, err)
 
 	assert.Equal(t, hexutil.Bytes{0xde, 0xad, 0xbe, 0xef}, hexutil.Bytes(corethCustomtypes.BlockExtData(got)))
-	assert.Equal(t, corethCustomtypes.BlockVersion(want), corethCustomtypes.BlockVersion(got))
-	assert.Equal(t, corethCustomtypes.BlockExtData(want), corethCustomtypes.BlockExtData(got))
-	assert.Equal(t, want.Size(), got.Size())
+	assert.Equal(t, uint32(1), corethCustomtypes.BlockVersion(got))
 }
 
-func evmclientBlock(t *testing.T, serverURL string) (*types.Block, error) {
+// TestCorethHeader_RecomputedHashMatchesNode guards against the pinned coreth
+// types dropping header fields: a real post-Helicon mainnet header must
+// recompute to the hash the node reported.
+func TestCorethHeader_RecomputedHashMatchesNode(t *testing.T) {
+	RegisterCustomTypesOnce.Do(func() {
+		corethCustomtypes.Register()
+	})
+	raw, err := os.ReadFile("testdata/helicon_mainnet_header.json")
+	require.NoError(t, err)
+	var nodeHash struct {
+		Hash common.Hash `json:"hash"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &nodeHash))
+	var header types.Header
+	require.NoError(t, json.Unmarshal(raw, &header))
+
+	assert.Equal(t, nodeHash.Hash, header.Hash())
+}
+
+func plainClientBlock(t *testing.T, serverURL string) (*types.Block, error) {
 	t.Helper()
 	c, err := rpc.Dial(serverURL)
 	require.NoError(t, err)
 	defer c.Close()
-	return evmclient.New(c).BlockByNumber(t.Context(), big.NewInt(101_335_009))
+	return subnetClient.NewClient(c).BlockByNumber(t.Context(), big.NewInt(101_335_009))
 }
