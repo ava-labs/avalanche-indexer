@@ -245,7 +245,7 @@ func TestEVMBlockFromLibevmCoreth(t *testing.T) {
 			block := libevmtypes.NewBlockWithWithdrawals(tt.header, tt.txs, nil, nil, tt.withdrawals, newTestHasher())
 
 			// Pass nil for the optional third parameter to use its default behavior in this test.
-			got, err := EVMBlockFromLibevmCoreth(block, tt.chainID, nil)
+			got, err := EVMBlockFromLibevmCoreth(block, block.Hash(), tt.chainID, nil)
 
 			require.NoError(t, err)
 			require.NotNil(t, got)
@@ -262,7 +262,7 @@ func TestEVMBlockFromLibevm_HeaderFields(t *testing.T) {
 	header := newTestHeader()
 	block := libevmtypes.NewBlock(header, nil, nil, nil, newTestHasher())
 
-	got, err := EVMBlockFromLibevmCoreth(block, chainID, nil /* optional parameter not needed for this test */)
+	got, err := EVMBlockFromLibevmCoreth(block, block.Hash(), chainID, nil /* optional parameter not needed for this test */)
 
 	require.NoError(t, err)
 	assert.Equal(t, chainID, got.EVMChainID)
@@ -418,7 +418,7 @@ func TestEVMBlockFromLibevmCoreth_ErrorPaths(t *testing.T) {
 		})
 		block := libevmtypes.NewBlock(header, []*libevmtypes.Transaction{unsignedTx}, nil, nil, newTestHasher())
 
-		got, err := EVMBlockFromLibevmCoreth(block, chainID, nil)
+		got, err := EVMBlockFromLibevmCoreth(block, block.Hash(), chainID, nil)
 
 		require.ErrorIs(t, err, ErrConvertTransactions)
 		assert.Nil(t, got)
@@ -438,7 +438,7 @@ func TestEVMBlockFromLibevmCoreth_ExtraFields(t *testing.T) {
 		header := newTestHeader()
 		block := libevmtypes.NewBlock(header, nil, nil, nil, newTestHasher())
 
-		got, err := EVMBlockFromLibevmCoreth(block, chainID, nil)
+		got, err := EVMBlockFromLibevmCoreth(block, block.Hash(), chainID, nil)
 
 		require.NoError(t, err)
 		require.NotNil(t, got)
@@ -2304,11 +2304,25 @@ func TestEVMBlockFromLibevmCoreth_BlockchainIDPropagation(t *testing.T) {
 	header := newTestHeader()
 	block := libevmtypes.NewBlock(header, nil, nil, nil, newTestHasher())
 
-	got, err := EVMBlockFromLibevmCoreth(block, chainID, &blockchainID)
+	got, err := EVMBlockFromLibevmCoreth(block, block.Hash(), chainID, &blockchainID)
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	require.NotNil(t, got.BlockchainID)
 
 	assert.Equal(t, blockchainID, *got.BlockchainID)
 	assert.Equal(t, chainID, got.EVMChainID)
+}
+
+func TestEVMBlockFromLibevmCoreth_UsesGivenHash(t *testing.T) {
+	initCustomTypes()
+	t.Parallel()
+
+	block := libevmtypes.NewBlock(newTestHeader(), nil, nil, nil, newTestHasher())
+	nodeHash := common.HexToHash("0xc9dd64ed82edbf1b041024a75bf1f3dc0c563917192b8857e71ccfb5af82fd24")
+	require.NotEqual(t, nodeHash, block.Hash())
+
+	got, err := EVMBlockFromLibevmCoreth(block, nodeHash, big.NewInt(43114), nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, nodeHash.Hex(), got.Hash)
 }

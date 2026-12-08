@@ -303,8 +303,9 @@ func (b *EVMBlockTrace) UnmarshalJSON(data []byte) error {
 }
 
 // EVMBlockFromLibevmCoreth converts a libevm coreth Block to a EVM Block.
+// hash must be the block hash the node provided.
 // chainID should be provided since blocks may not have transactions to extract it from.
-func EVMBlockFromLibevmCoreth(block *libevmtypes.Block, evmChainID *big.Int, blockchainID *string) (*EVMBlock, error) {
+func EVMBlockFromLibevmCoreth(block *libevmtypes.Block, hash common.Hash, evmChainID *big.Int, blockchainID *string) (*EVMBlock, error) {
 	transactions, err := EVMTransactionFromLibevm(block.Transactions())
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConvertTransactions, err)
@@ -327,7 +328,7 @@ func EVMBlockFromLibevmCoreth(block *libevmtypes.Block, evmChainID *big.Int, blo
 
 	return &EVMBlock{
 		Size:                  block.Size(),
-		Hash:                  block.Hash().Hex(),
+		Hash:                  hash.Hex(),
 		Number:                block.Number(),
 		EVMChainID:            evmChainID,
 		BlockchainID:          blockchainID,
@@ -357,8 +358,9 @@ func EVMBlockFromLibevmCoreth(block *libevmtypes.Block, evmChainID *big.Int, blo
 }
 
 // EVMBlockFromLibevmSubnetEVM converts a libevm subnet-evm Block to a EVM Block.
+// hash must be the block hash the node provided.
 // chainID should be provided since blocks may not have transactions to extract it from.
-func EVMBlockFromLibevmSubnetEVM(block *libevmtypes.Block, evmChainID *big.Int, blockchainID *string) (*EVMBlock, error) {
+func EVMBlockFromLibevmSubnetEVM(block *libevmtypes.Block, hash common.Hash, evmChainID *big.Int, blockchainID *string) (*EVMBlock, error) {
 	transactions, err := EVMTransactionFromLibevm(block.Transactions())
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConvertTransactions, err)
@@ -381,7 +383,7 @@ func EVMBlockFromLibevmSubnetEVM(block *libevmtypes.Block, evmChainID *big.Int, 
 
 	return &EVMBlock{
 		Size:                  block.Size(),
-		Hash:                  block.Hash().Hex(),
+		Hash:                  hash.Hex(),
 		Number:                block.Number(),
 		EVMChainID:            evmChainID,
 		BlockchainID:          blockchainID,
