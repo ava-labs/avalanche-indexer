@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ava-labs/avalanchego/vms/evm/evmclient"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/urfave/cli/v2"
 	"go.uber.org/zap"
@@ -24,6 +25,7 @@ import (
 
 	evmrpc "github.com/ava-labs/avalanchego/graft/evm/rpc"
 	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
+	libevmrpc "github.com/ava-labs/libevm/rpc"
 	ckafka "github.com/confluentinc/confluent-kafka-go/v2/kafka"
 )
 
@@ -199,14 +201,14 @@ func run(c *cli.Context) error {
 	case tracesMode:
 		switch cfg.ClientType {
 		case "coreth":
-			rpc, err := dialWithRetry(ctx, sugar, func(ctx context.Context) (*evmrpc.Client, error) {
-				return evmrpc.DialContext(ctx, cfg.RPCURL)
+			rpc, err := dialWithRetry(ctx, sugar, func(ctx context.Context) (*libevmrpc.Client, error) {
+				return libevmrpc.DialContext(ctx, cfg.RPCURL)
 			})
 			if err != nil {
 				return fmt.Errorf("failed to dial rpc: %w", err)
 			}
 			defer rpc.Close()
-			cclient := subnetClient.NewClient(rpc)
+			cclient := evmclient.New(rpc)
 
 			w, err = worker.NewCorethTracesWorker(cclient, rpc, producer, cfg.KafkaTopic, cfg.EVMChainID, cfg.BCID, sugar, m, cfg.TraceTimeout)
 			if err != nil {
@@ -252,14 +254,14 @@ func run(c *cli.Context) error {
 		// blocks mode
 		switch cfg.ClientType {
 		case "coreth":
-			rpc, err := dialWithRetry(ctx, sugar, func(ctx context.Context) (*evmrpc.Client, error) {
-				return evmrpc.DialContext(ctx, cfg.RPCURL)
+			rpc, err := dialWithRetry(ctx, sugar, func(ctx context.Context) (*libevmrpc.Client, error) {
+				return libevmrpc.DialContext(ctx, cfg.RPCURL)
 			})
 			if err != nil {
 				return fmt.Errorf("failed to dial rpc: %w", err)
 			}
 			defer rpc.Close()
-			cclient := subnetClient.NewClient(rpc)
+			cclient := evmclient.New(rpc)
 
 			w, err = worker.NewCorethWorker(rpc, producer, cfg.KafkaTopic, cfg.EVMChainID, cfg.BCID, sugar, m, cfg.ReceiptTimeout)
 			if err != nil {

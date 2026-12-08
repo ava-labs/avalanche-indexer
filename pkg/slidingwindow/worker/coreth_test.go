@@ -10,7 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ava-labs/avalanchego/graft/evm/rpc"
+	"github.com/ava-labs/avalanchego/vms/evm/evmclient"
+	"github.com/ava-labs/libevm/rpc"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -18,7 +19,6 @@ import (
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka/messages"
 	"github.com/ava-labs/avalanche-indexer/pkg/metrics"
 
-	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 	dto "github.com/prometheus/client_model/go"
 )
 
@@ -104,7 +104,7 @@ func newTestWorker(t *testing.T, serverURL string) *CorethWorker {
 		require.Fail(t, "failed to dial test rpc server", err)
 	}
 	return &CorethWorker{
-		client:         subnetClient.NewClient(c),
+		client:         evmclient.New(c),
 		log:            zap.NewNop().Sugar(),
 		producer:       nil,
 		topic:          "",

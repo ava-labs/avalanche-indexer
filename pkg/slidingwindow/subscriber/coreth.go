@@ -3,20 +3,19 @@ package subscriber
 import (
 	"context"
 
+	"github.com/ava-labs/avalanchego/vms/evm/evmclient"
 	"github.com/ava-labs/libevm/core/types"
 	"go.uber.org/zap"
 
 	"github.com/ava-labs/avalanche-indexer/pkg/slidingwindow"
-
-	subnetClient "github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
 )
 
 type Coreth struct {
 	log    *zap.SugaredLogger
-	client subnetClient.Client
+	client *evmclient.Client
 }
 
-func NewCoreth(log *zap.SugaredLogger, client subnetClient.Client) *Coreth {
+func NewCoreth(log *zap.SugaredLogger, client *evmclient.Client) *Coreth {
 	return &Coreth{
 		log:    log,
 		client: client,
