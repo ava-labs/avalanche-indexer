@@ -120,19 +120,20 @@ func TestSubnetEVMGetBlock_MissingHashFails(t *testing.T) {
 	require.ErrorIs(t, err, ErrBlockHashMissing)
 }
 
-// TestCorethClient_SetsBlockExtras checks that the client used for coreth
-// populates the block body extras (blockExtraData) from the RPC response.
-func TestCorethClient_SetsBlockExtras(t *testing.T) {
+// TestCorethBlockByNumber_SetsBlockExtras checks that the client used for
+// coreth populates the block body extras (blockExtraData) from the RPC response.
+func TestCorethBlockByNumber_SetsBlockExtras(t *testing.T) {
 	block := heliconBlock()
 	block["blockExtraData"] = "0xdeadbeef"
 	server := testRPCServerWithBlock(t, block, nil)
 	defer server.Close()
-	newCorethHashTestWorker(t, server.URL) // registers the coreth custom types
+	w := newCorethHashTestWorker(t, server.URL)
 
-	got, err := corethClientBlock(t, server.URL)
+	got, hash, err := w.blockByNumber(t.Context(), big.NewInt(101_335_009))
 	require.NoError(t, err)
 
 	assert.Equal(t, hexutil.Bytes{0xde, 0xad, 0xbe, 0xef}, hexutil.Bytes(corethCustomtypes.BlockExtData(got)))
+	assert.Equal(t, got.Hash(), hash)
 }
 
 // TestCorethHeader_RecomputedHashMatchesNode guards against the pinned coreth

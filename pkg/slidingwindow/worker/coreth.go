@@ -10,6 +10,8 @@ import (
 
 	"github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/customtypes"
 	"github.com/ava-labs/avalanchego/vms/evm/evmclient"
+	"github.com/ava-labs/libevm/common"
+	"github.com/ava-labs/libevm/core/types"
 	"github.com/ava-labs/libevm/rpc"
 	"go.uber.org/zap"
 
@@ -109,7 +111,7 @@ func (cw *CorethWorker) GetBlock(ctx context.Context, height uint64) (*messages.
 
 	h := new(big.Int).SetUint64(height)
 	cw.log.Debugw("calling eth_getBlockByNumber", "height", height)
-	block, err := cw.client.BlockByNumber(ctx, h)
+	block, hash, err := cw.blockByNumber(ctx, h)
 	rpcDuration := time.Since(start)
 
 	cw.metrics.RecordRPCCall(method, err, rpcDuration.Seconds())
@@ -125,7 +127,7 @@ func (cw *CorethWorker) GetBlock(ctx context.Context, height uint64) (*messages.
 
 	cw.log.Debugw("eth_getBlockByNumber succeeded", "height", height, "duration_ms", rpcDuration.Milliseconds(), "txs", len(block.Transactions()))
 
-	corethBlock, err := messages.EVMBlockFromLibevmCoreth(block, block.Hash(), cw.evmChainID, cw.blockchainID)
+	corethBlock, err := messages.EVMBlockFromLibevmCoreth(block, hash, cw.evmChainID, cw.blockchainID)
 	if err != nil {
 		return nil, fmt.Errorf("convert block failed %d: %w", height, err)
 	}
@@ -140,6 +142,17 @@ func (cw *CorethWorker) GetBlock(ctx context.Context, height uint64) (*messages.
 		cw.log.Debugw("no transactions, skipping receipt fetch", "height", height)
 	}
 	return corethBlock, nil
+}
+
+// blockByNumber fetches a block together with its hash. The coreth client
+// decodes every header field the node sends, so the recomputed hash is the
+// node's hash.
+func (cw *CorethWorker) blockByNumber(ctx context.Context, number *big.Int) (*types.Block, common.Hash, error) {
+	block, err := cw.client.BlockByNumber(ctx, number)
+	if err != nil {
+		return nil, common.Hash{}, err
+	}
+	return block, block.Hash(), nil
 }
 
 // FetchBlockReceipts fetches the receipts for the given transactions and block number.
