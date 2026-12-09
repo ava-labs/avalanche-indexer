@@ -2,6 +2,8 @@ module github.com/ava-labs/avalanche-indexer
 
 go 1.26.10
 
+toolchain go1.26.10
+
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.42.0
 	github.com/ava-labs/avalanchego v1.15.3
