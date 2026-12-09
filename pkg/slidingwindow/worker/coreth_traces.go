@@ -9,16 +9,15 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/ava-labs/coreth/eth/tracers"
-	"github.com/ava-labs/coreth/rpc"
+	"github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/customtypes"
+	"github.com/ava-labs/avalanchego/vms/evm/evmclient"
+	"github.com/ava-labs/libevm/eth/tracers"
+	"github.com/ava-labs/libevm/rpc"
 	"go.uber.org/zap"
 
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka"
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka/messages"
 	"github.com/ava-labs/avalanche-indexer/pkg/metrics"
-
-	evmclient "github.com/ava-labs/coreth/plugin/evm/customethclient"
-	corethCustomtypes "github.com/ava-labs/coreth/plugin/evm/customtypes"
 )
 
 type CorethTracesWorker struct {
@@ -48,7 +47,7 @@ func NewCorethTracesWorker(
 		m = metrics.NewNoOp()
 	}
 	RegisterCustomTypesOnce.Do(func() {
-		corethCustomtypes.Register()
+		customtypes.Register()
 	})
 
 	return &CorethTracesWorker{
@@ -84,7 +83,7 @@ func (ctw *CorethTracesWorker) Process(ctx context.Context, height uint64) error
 	ctw.log.Debugw("block traces fetched, serializing", "height", height, "traces", len(traces))
 
 	var timestampMilliseconds uint64
-	extra := corethCustomtypes.GetHeaderExtra(block.Header())
+	extra := customtypes.GetHeaderExtra(block.Header())
 	if extra.TimeMilliseconds != nil {
 		timestampMilliseconds = *extra.TimeMilliseconds
 	}

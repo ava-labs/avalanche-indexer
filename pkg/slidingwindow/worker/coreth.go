@@ -8,22 +8,19 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/ava-labs/coreth/ethclient"
-	"github.com/ava-labs/coreth/plugin/evm/customtypes"
-	"github.com/ava-labs/coreth/rpc"
+	"github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/customtypes"
+	"github.com/ava-labs/avalanchego/vms/evm/evmclient"
 	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/core/types"
+	"github.com/ava-labs/libevm/rpc"
 	"go.uber.org/zap"
 
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka"
 	"github.com/ava-labs/avalanche-indexer/pkg/kafka/messages"
 	"github.com/ava-labs/avalanche-indexer/pkg/metrics"
-
-	evmclient "github.com/ava-labs/coreth/plugin/evm/customethclient"
 )
 
 type CorethWorker struct {
-	rpc            *rpc.Client
 	client         *evmclient.Client
 	producer       *kafka.Producer
 	topic          string
@@ -52,7 +49,6 @@ func NewCorethWorker(
 	})
 
 	return &CorethWorker{
-		rpc:            rpcClient,
 		client:         evmclient.New(rpcClient),
 		producer:       producer,
 		topic:          topic,
@@ -148,11 +144,15 @@ func (cw *CorethWorker) GetBlock(ctx context.Context, height uint64) (*messages.
 	return corethBlock, nil
 }
 
-// blockByNumber fetches a block together with its hash.
+// blockByNumber fetches a block together with its hash. The coreth client
+// decodes every header field the node sends, so the recomputed hash is the
+// node's hash.
 func (cw *CorethWorker) blockByNumber(ctx context.Context, number *big.Int) (*types.Block, common.Hash, error) {
-	hook := &blockHashHook{setCorethExtras: true}
-	block, err := ethclient.NewClientWithHook(cw.rpc, hook).BlockByNumber(ctx, number)
-	return block, hook.hash, err
+	block, err := cw.client.BlockByNumber(ctx, number)
+	if err != nil {
+		return nil, common.Hash{}, err
+	}
+	return block, block.Hash(), nil
 }
 
 // FetchBlockReceipts fetches the receipts for the given transactions and block number.
