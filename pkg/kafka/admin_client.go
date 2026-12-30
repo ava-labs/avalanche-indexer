@@ -253,7 +253,6 @@ func ensureTopicStructure(ctx context.Context, admin *ckafka.AdminClient, topicM
 			"current", currentRF,
 			"desired", config.ReplicationFactor,
 			"note", "replication factor cannot be changed automatically")
-		return ErrReplicationFactorMismatch
 	}
 
 	// Handle partition count changes
