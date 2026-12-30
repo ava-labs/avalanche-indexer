@@ -355,7 +355,7 @@ docker run --rm \
 - `--dlq-topic` specifies the DLQ topic name
 - The consumerindexer automatically ensures both main topic and DLQ topic exist with the specified partition counts and replication factors
 - Monitor DLQ for parsing/validation errors
-- Note: Topics are created automatically if they don't exist, or partitions are increased if needed. Partitions cannot be decreased and replication factor cannot be changed after creation. A topic whose replication factor differs from the config is logged as an error and left as is.
+- Note: Topics are created automatically if they don't exist, or partitions are increased if needed. Partitions cannot be decreased and replication factor cannot be changed after creation.
 
 **Retention Settings:**
 - Configure `--kafka-topic-retention-ms` and `--kafka-topic-retention-bytes` for the main topic (defaults: 604800000 ms / 7 days, 161061273600 bytes / 150GB)
