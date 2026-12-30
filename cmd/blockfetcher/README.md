@@ -289,7 +289,7 @@ All flags have environment variable equivalents:
 - Ensure `RPC_URL` is reachable from within your container environment.
 - `KAFKA_BROKERS` can be a comma-separated list (e.g., `broker1:9092,broker2:9092`).
 - Enable `KAFKA_ENABLE_LOGS=true` for debugging Kafka connectivity issues.
-- **Topic management**: The blockfetcher automatically ensures the Kafka topic exists with the specified `--kafka-topic-num-partitions` and `--kafka-topic-replication-factor`. It will create the topic if it doesn't exist, or increase partitions if needed. Note: partitions cannot be decreased and replication factor cannot be changed after creation.
+- **Topic management**: The blockfetcher automatically ensures the Kafka topic exists with the specified `--kafka-topic-num-partitions` and `--kafka-topic-replication-factor`. It will create the topic if it doesn't exist, or increase partitions if needed. Note: partitions cannot be decreased and replication factor cannot be changed after creation. A topic whose replication factor differs from the config is logged as an error and left as is.
 - **Retention settings**: Configure `--kafka-topic-retention-ms` (default: 604800000 / 7 days) and `--kafka-topic-retention-bytes` (default: 161061273600 / 150GB) to control how long data is retained in the topic. The blockfetcher automatically applies these settings when creating or updating the topic. Use `-1` for infinite retention.
 - **SASL Authentication**: For authenticated Kafka clusters (e.g., OCI Kafka), provide `--kafka-sasl-username` and `--kafka-sasl-password`. SASL is automatically applied to producer, consumer, and admin clients. Local Kafka (docker-compose) typically doesn't require SASL unless explicitly configured.
 

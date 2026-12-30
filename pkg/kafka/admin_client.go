@@ -22,10 +22,9 @@ const (
 )
 
 var (
-	ErrTopicAlreadyExists        = errors.New("topic already exists")
-	ErrCannotDecreasePartitions  = errors.New("cannot decrease partitions count")
-	ErrReplicationFactorMismatch = errors.New("replication factor mismatch")
-	ErrTopicMetadataNotSettled   = errors.New("topic metadata did not settle")
+	ErrTopicAlreadyExists       = errors.New("topic already exists")
+	ErrCannotDecreasePartitions = errors.New("cannot decrease partitions count")
+	ErrTopicMetadataNotSettled  = errors.New("topic metadata did not settle")
 )
 
 // TopicConfig holds Kafka topic configuration options for creation or validation.
@@ -140,13 +139,13 @@ func CreateTopic(
 //   - Topic doesn't exist: Creates it with the specified configuration
 //   - Topic has fewer partitions: Increases partition count automatically
 //   - Topic has more partitions: Returns ErrCannotDecreasePartitions
-//   - Replication factor differs: Returns ErrReplicationFactorMismatch
+//   - Replication factor differs: Logs an error and carries on with the topic as it is
 //   - Topic configs differ: Updates configs automatically (if TopicConfig.Config is provided)
 //   - Configuration matches: Returns nil (idempotent)
 //
 // Error Handling:
 //   - Returns ErrCannotDecreasePartitions if existing partitions > desired (Kafka limitation)
-//   - Returns ErrReplicationFactorMismatch if replication factor differs (cannot be changed)
+//   - A replication factor that differs from the config is logged, not returned
 //   - Returns wrapped error for validation failures or Kafka admin API errors
 //
 // Important:
@@ -189,14 +188,13 @@ func EnsureTopic(
 // A broker accepts a topic creation before the new partitions' replica
 // assignments have propagated, so a concurrent caller can observe a topic whose
 // partitions report fewer replicas than were requested — including none at all.
-// Reading a replication factor from that state would be misreported as
-// ErrReplicationFactorMismatch, so the structure check waits for the assignment
-// to finish first. Waiting only for a non-zero count is not enough: with
+// Reading a replication factor from that state would be misreported as a
+// mismatch, so the structure check waits for the assignment to finish first. Waiting only for a non-zero count is not enough: with
 // wantReplicas above one, a partially propagated assignment is also short.
 //
 // Once the deadline passes the metadata is returned as-is. A topic that really
 // does have fewer replicas than configured is a mismatch rather than a delay,
-// and ensureTopicStructure reports that with the error that describes it.
+// and ensureTopicStructure reports that.
 func awaitSettledMetadata(
 	ctx context.Context,
 	admin *ckafka.AdminClient,
@@ -234,7 +232,7 @@ func awaitSettledMetadata(
 // Behavior:
 //   - If topic has fewer partitions: Increases partition count automatically
 //   - If topic has more partitions: Returns ErrCannotDecreasePartitions
-//   - If replication factor differs: Returns ErrReplicationFactorMismatch
+//   - If replication factor differs: Logs an error and continues
 //   - If topic configs differ: Updates configs automatically
 //
 // This is an internal helper function used by EnsureTopic.
@@ -247,13 +245,15 @@ func ensureTopicStructure(ctx context.Context, admin *ckafka.AdminClient, topicM
 		"currentPartitions", currentPartitions,
 		"currentReplicationFactor", currentRF)
 
+	// A mismatch is not fatal: producers and consumers work against any replication factor, which
+	// only governs durability. Failing here would crashloop every pod whenever the topic's
+	// replication factor is changed on the broker, so the mismatch is surfaced in the logs.
 	if currentRF != config.ReplicationFactor {
 		log.Errorw("topic replication factor differs from config",
 			"topic", config.Name,
 			"current", currentRF,
 			"desired", config.ReplicationFactor,
-			"note", "replication factor cannot be changed automatically")
-		return ErrReplicationFactorMismatch
+			"note", "replication factor cannot be changed automatically; continuing")
 	}
 
 	// Handle partition count changes

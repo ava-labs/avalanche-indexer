@@ -82,7 +82,3 @@ func TestGetReplicationFactorUnsettled(t *testing.T) {
 		})
 	}
 }
-
-func TestErrTopicMetadataNotSettledIsDistinct(t *testing.T) {
-	assert.NotErrorIs(t, ErrTopicMetadataNotSettled, ErrReplicationFactorMismatch)
-}
