@@ -175,7 +175,9 @@ func EnsureTopic(
 		return CreateTopic(ctx, admin, config, log)
 	}
 
-	topicMetadata, err = awaitSettledMetadata(ctx, admin, config.Name, topicMetadata, config.ReplicationFactor)
+	// Hardcoded to 1, not config.ReplicationFactor: a mismatch is only logged, so waiting for the
+	// configured count would stall startup for the full settle timeout.
+	topicMetadata, err = awaitSettledMetadata(ctx, admin, config.Name, topicMetadata, 1)
 	if err != nil {
 		return err
 	}
@@ -253,7 +255,6 @@ func ensureTopicStructure(ctx context.Context, admin *ckafka.AdminClient, topicM
 			"current", currentRF,
 			"desired", config.ReplicationFactor,
 			"note", "replication factor cannot be changed automatically")
-		return ErrReplicationFactorMismatch
 	}
 
 	// Handle partition count changes

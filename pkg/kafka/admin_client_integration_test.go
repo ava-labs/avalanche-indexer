@@ -454,7 +454,7 @@ func TestReplicationFactorMismatch(t *testing.T) {
 	admin := createAdminClient(t, kc.brokers)
 	defer admin.Close()
 
-	t.Run("returns ErrReplicationFactorMismatch when RF differs", func(t *testing.T) {
+	t.Run("logs and continues when RF differs", func(t *testing.T) {
 		// Create topic with RF=1
 		config := TopicConfig{
 			Name:              "test-rf-diff",
@@ -465,11 +465,10 @@ func TestReplicationFactorMismatch(t *testing.T) {
 		err := EnsureTopic(ctx, admin, config, log)
 		require.NoError(t, err)
 
-		// Try to "change" RF to 3 - should return error
+		// Ask for RF 3 - the mismatch is logged but must not fail the call
 		config.ReplicationFactor = 3
 		err = EnsureTopic(ctx, admin, config, log)
-		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrReplicationFactorMismatch, "should return ErrReplicationFactorMismatch sentinel error")
+		require.NoError(t, err)
 
 		// Verify RF is still 1 (unchanged)
 		metadata, err := TopicMetadata(admin, "test-rf-diff")
