@@ -135,6 +135,7 @@ services:
       CLICKHOUSE_USER: default
       CLICKHOUSE_PASSWORD: ""
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      CLICKHOUSE_SKIP_USER_SETUP: 1
     volumes:
       - clickhouse-01-data:/var/lib/clickhouse
       - ./clickhouse-config/cluster.xml:/etc/clickhouse-server/config.d/cluster.xml
@@ -142,7 +143,7 @@ services:
     depends_on:
       - zookeeper
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -163,6 +164,7 @@ services:
       CLICKHOUSE_USER: default
       CLICKHOUSE_PASSWORD: ""
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      CLICKHOUSE_SKIP_USER_SETUP: 1
     volumes:
       - clickhouse-02-data:/var/lib/clickhouse
       - ./clickhouse-config/cluster.xml:/etc/clickhouse-server/config.d/cluster.xml
@@ -170,7 +172,7 @@ services:
     depends_on:
       - zookeeper
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
       interval: 5s
       timeout: 3s
       retries: 10
